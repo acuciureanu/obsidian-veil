@@ -68,7 +68,6 @@
 
 <script>
 const WORKER_URL = "https://obsidian-veil-checker.alexandru-cuciureanu.workers.dev";
-const configured = !WORKER_URL.includes("REPLACE_ME");
 const form = document.getElementById("submit-form");
 const statusEl = document.getElementById("status");
 const button = document.getElementById("submit-button");
@@ -78,7 +77,6 @@ const boardNote = document.getElementById("board-note");
 function setStatus(text) { statusEl.textContent = text; }
 
 async function loadScores() {
-  if (!configured) { boardNote.textContent = "Scoreboard not configured yet."; return; }
   try {
     const res = await fetch(WORKER_URL + "/scores", { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
@@ -105,7 +103,6 @@ async function loadScores() {
 
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  if (!configured) { setStatus("Checker not configured yet."); return; }
   const handle = document.getElementById("handle").value.trim();
   const flag = document.getElementById("flag").value.trim();
   setStatus("Checking...");
@@ -133,13 +130,7 @@ form.addEventListener("submit", async (ev) => {
   }
 });
 
-if (!configured) {
-  setStatus("Checker not configured yet.");
-  button.disabled = true;
-  boardNote.textContent = "Scoreboard not configured yet.";
-} else {
-  loadScores();
-}
+loadScores();
 </script>
 </body>
 </html>
