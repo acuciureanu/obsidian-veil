@@ -52,7 +52,6 @@
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
-  .muted { color: var(--muted); }
   .lede { max-width: 65ch; }
   .download { margin: 1.5rem 0 0; }
   section { margin-top: 2.25rem; }
@@ -108,13 +107,6 @@
   #scores td:nth-child(2) { font-weight: 600; overflow-wrap: anywhere; }
   #scores td:nth-child(3) { color: var(--muted); font-size: .85rem; }
 
-  footer {
-    margin-top: 2.5rem; padding-top: 1rem;
-    border-top: 1px solid var(--line);
-    font-size: .85rem; color: var(--muted);
-  }
-  footer p { margin: 0; }
-
   @media (max-width: 480px) {
     body { padding: 2rem 1rem 3rem; }
     h1 { font-size: 1.6rem; }
@@ -124,13 +116,12 @@
 <body>
 <main id="main">
   <h1>obsidian-veil</h1>
-  <p class="lede">A stripped x86-64 Rust binary. The vault accepts a seal; only the real seal reconstructs the final flag. Wrong seals still print bytes — the flag is derived, not compared.</p>
+  <p class="lede">This is a stripped x86-64 Rust binary built around a custom bytecode VM. The vault accepts a seal, and only the real one reconstructs the flag. Wrong seals still print bytes, so pass/fail output won't help — you need to recover the seal itself.</p>
 
   <p class="download"><a href="https://github.com/acuciureanu/obsidian-veil/releases/latest">Download obsidian-veil.zip — password: infected</a></p>
 
   <section aria-labelledby="submit-title">
     <h2 id="submit-title">Submit a flag</h2>
-    <p class="muted">Handles are unique and case-insensitive.</p>
     <form id="submit-form" autocomplete="off" class="form">
       <div class="field">
         <label for="handle">Handle</label>
@@ -168,10 +159,6 @@
     </div>
   </section>
 </main>
-
-<footer>
-  <p>Flag format <code>FLAG{...}</code></p>
-</footer>
 
 <script>
 const WORKER_URL = "https://obsidian-veil-checker.alexandru-cuciureanu.workers.dev";
