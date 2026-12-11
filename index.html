@@ -49,6 +49,7 @@
 
 <div class="card">
   <h2>Submit</h2>
+  <p class="muted">Handles are unique and case-insensitive.</p>
   <form id="submit-form" autocomplete="off">
     <label for="handle">Handle</label>
     <input id="handle" name="handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" required>
@@ -154,6 +155,8 @@ form.addEventListener("submit", async (ev) => {
       setStatus("Too many attempts; wait a minute.");
     } else if (res.status === 403 || data.error === "turnstile_failed") {
       setStatus("Human check failed; reload and try again.");
+    } else if (res.status === 409 || data.error === "handle_taken") {
+      setStatus("Handle already taken.");
     } else if (data.ok) {
       setStatus("Solved! Rank #" + data.rank + ".");
       document.getElementById("flag").value = "";

@@ -12,3 +12,5 @@ CREATE INDEX IF NOT EXISTS idx_attempts_ip_ts
   ON attempts (ip_hash, ts);
 
 CREATE INDEX IF NOT EXISTS idx_attempts_ts ON attempts (ts);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_solves_handle_ci ON solves (lower(handle));

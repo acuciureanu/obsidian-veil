@@ -82,12 +82,13 @@ export default {
       }
 
       const body = await req.json().catch(() => null);
-      const handle = body && body.handle;
+      const rawHandle = body && body.handle;
       const flag = body && body.flag;
       const token = body && body.token;
+      const handle =
+        typeof rawHandle === "string" ? rawHandle.trim().toLowerCase() : "";
       if (
-        typeof handle !== "string" ||
-        !/^[A-Za-z0-9_-]{3,24}$/.test(handle) ||
+        !/^[a-z0-9_-]{3,24}$/.test(handle) ||
         typeof flag !== "string" ||
         flag.length > 200 ||
         typeof token !== "string" ||
@@ -127,11 +128,14 @@ export default {
         return reply({ ok: false, error: "wrong_flag" }, 200, env);
       }
 
-      await env.DB.prepare(
+      const inserted = await env.DB.prepare(
         "INSERT OR IGNORE INTO solves (handle, solved_at) VALUES (?, ?)",
       )
         .bind(handle, new Date(now).toISOString())
         .run();
+      if (!inserted.meta || inserted.meta.changes === 0) {
+        return reply({ ok: false, error: "handle_taken" }, 409, env);
+      }
 
       const rankRow = await env.DB.prepare(
         "SELECT COUNT(*) AS rank FROM solves " +

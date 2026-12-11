@@ -55,5 +55,7 @@ the challenge page moves to a custom domain.
   applies a 5/minute/IP limit, then checks the flag digest.
 - `GET /scores` is cached at the edge for 10 seconds. A successful submit
   returns the fresh `solves` list directly, so the page updates immediately.
+- Handles are trimmed, lowercased, and unique (case-insensitive). A duplicate
+  handle returns `409 handle_taken`.
 - The Worker stores only handle, solve time, and a salted IP hash. It never
   stores submitted flags.
