@@ -2,7 +2,7 @@
 
 A stripped x86-64 Rust reversing challenge.
 
-**Download:** [obsidian-veil.zip — password: infected](https://github.com/acuciureanu/obsidian-veil/releases/latest)
+**Download:** [obsidian-veil.zip (password: infected)](https://github.com/acuciureanu/obsidian-veil/releases/latest)
 
 **Submit / scoreboard:** https://acuciureanu.github.io/obsidian-veil/
 
