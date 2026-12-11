@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>obsidian-veil — reversing challenge</title>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 <style>
   :root {
     color-scheme: light dark;
@@ -32,6 +32,7 @@
            border-radius: 7px; background: var(--accent); color: #fff;
            font: inherit; font-weight: 600; cursor: pointer; }
   button:disabled { opacity: .55; cursor: not-allowed; }
+  #turnstile-widget { margin-top: .8rem; min-height: 65px; }
   #status { min-height: 1.5em; margin-top: .7rem; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
   th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -53,7 +54,7 @@
     <input id="handle" name="handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" required>
     <label for="flag">Flag</label>
     <input id="flag" name="flag" maxlength="200" spellcheck="false" required>
-    <div class="cf-turnstile" data-sitekey="0x4AAAAAAGqdEtZhPqaI0Izl" data-action="submit" data-theme="auto"></div>
+    <div id="turnstile-widget"></div>
     <button id="submit-button" type="submit">Submit flag</button>
     <div id="status" role="status"></div>
   </form>
@@ -70,13 +71,34 @@
 
 <script>
 const WORKER_URL = "https://obsidian-veil-checker.alexandru-cuciureanu.workers.dev";
+const TURNSTILE_SITEKEY = "0x4AAAAAAGqdEtZhPqaI0Izl";
 const form = document.getElementById("submit-form");
 const statusEl = document.getElementById("status");
 const button = document.getElementById("submit-button");
 const tbody = document.querySelector("#scores tbody");
 const boardNote = document.getElementById("board-note");
+let turnstileWidgetId = null;
 
 function setStatus(text) { statusEl.textContent = text; }
+
+function initTurnstile() {
+  if (!window.turnstile) {
+    setTimeout(initTurnstile, 200);
+    return;
+  }
+  if (turnstileWidgetId !== null) return;
+  turnstileWidgetId = window.turnstile.render("#turnstile-widget", {
+    sitekey: TURNSTILE_SITEKEY,
+    action: "submit",
+    theme: "auto",
+  });
+}
+
+function resetTurnstile() {
+  if (window.turnstile && turnstileWidgetId !== null) {
+    window.turnstile.reset(turnstileWidgetId);
+  }
+}
 
 function renderScores(rows) {
   tbody.replaceChildren();
@@ -144,9 +166,12 @@ form.addEventListener("submit", async (ev) => {
     setStatus("Checker unavailable.");
   } finally {
     button.disabled = false;
-    if (window.turnstile) window.turnstile.reset();
+    resetTurnstile();
   }
 });
+
+if (document.readyState === "complete") initTurnstile();
+else window.addEventListener("load", initTurnstile);
 
 loadScores();
 </script>
