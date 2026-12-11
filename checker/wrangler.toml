@@ -8,4 +8,4 @@ ALLOWED_ORIGIN = "https://acuciureanu.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "obsidian-veil"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "e7c5ea14-b9d2-40b0-b835-aa1365627e0a"
