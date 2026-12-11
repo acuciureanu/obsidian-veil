@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>obsidian-veil — reversing challenge</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg: #1f2328; --bg: #ffffff; --muted: #59636e;
+    --border: #d1d9e0; --accent: #0969da; --surface: #f6f8fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e6edf3; --bg: #0d1117; --muted: #8b949e;
+            --border: #30363d; --accent: #2f81f7; --surface: #161b22; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 780px; padding: 2rem 1.25rem 4rem;
+         font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         color: var(--fg); background: var(--bg); }
+  h1 { font-size: 1.7rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 0; }
+  .muted { color: var(--muted); }
+  a { color: var(--accent); }
+  .card { border: 1px solid var(--border); border-radius: 10px;
+          padding: 1rem 1.1rem; background: var(--surface); margin: 1.25rem 0; }
+  label { display: block; font-weight: 600; margin: .6rem 0 .25rem; }
+  input { width: 100%; padding: .55rem .65rem; border: 1px solid var(--border);
+          border-radius: 7px; background: var(--bg); color: var(--fg); font: inherit; }
+  button { margin-top: .8rem; padding: .55rem .9rem; border: 1px solid var(--border);
+           border-radius: 7px; background: var(--accent); color: #fff;
+           font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  #status { min-height: 1.5em; margin-top: .7rem; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: .85rem; color: var(--muted); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<h1>obsidian-veil</h1>
+<p class="muted">A stripped x86-64 Rust reversing challenge.</p>
+<p><a href="https://github.com/acuciureanu/obsidian-veil/releases/latest">Download obsidian-veil.zip</a> — password: <code>infected</code></p>
+<p><strong>Flag format:</strong> <code>FLAG{...}</code></p>
+<p>The vault accepts a seal. Only the real seal reconstructs the final flag. Wrong seals still print bytes; the flag is derived, not compared.</p>
+
+<div class="card">
+  <h2>Submit</h2>
+  <form id="submit-form" autocomplete="off">
+    <label for="handle">Handle</label>
+    <input id="handle" name="handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" required>
+    <label for="flag">Flag</label>
+    <input id="flag" name="flag" maxlength="200" spellcheck="false" required>
+    <button id="submit-button" type="submit">Submit flag</button>
+    <div id="status" role="status"></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Scoreboard</h2>
+  <p class="muted" id="board-note">First blood first.</p>
+  <table id="scores">
+    <thead><tr><th>#</th><th>Handle</th><th>Solved at</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+const WORKER_URL = "https://REPLACE_ME.workers.dev";
+const configured = !WORKER_URL.includes("REPLACE_ME");
+const form = document.getElementById("submit-form");
+const statusEl = document.getElementById("status");
+const button = document.getElementById("submit-button");
+const tbody = document.querySelector("#scores tbody");
+const boardNote = document.getElementById("board-note");
+
+function setStatus(text) { statusEl.textContent = text; }
+
+async function loadScores() {
+  if (!configured) { boardNote.textContent = "Scoreboard not configured yet."; return; }
+  try {
+    const res = await fetch(WORKER_URL + "/scores", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    tbody.replaceChildren();
+    if (!rows.length) { boardNote.textContent = "No solves yet."; return; }
+    boardNote.textContent = "First blood first.";
+    rows.forEach((row, i) => {
+      const tr = document.createElement("tr");
+      const rank = document.createElement("td");
+      rank.textContent = String(i + 1);
+      const handle = document.createElement("td");
+      handle.textContent = row.handle;
+      const at = document.createElement("td");
+      const d = new Date(row.solved_at);
+      at.textContent = isNaN(d) ? String(row.solved_at) : d.toLocaleString();
+      tr.append(rank, handle, at);
+      tbody.append(tr);
+    });
+  } catch (e) {
+    boardNote.textContent = "Scoreboard unavailable.";
+  }
+}
+
+form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!configured) { setStatus("Checker not configured yet."); return; }
+  const handle = document.getElementById("handle").value.trim();
+  const flag = document.getElementById("flag").value.trim();
+  setStatus("Checking...");
+  button.disabled = true;
+  try {
+    const res = await fetch(WORKER_URL + "/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handle, flag }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 429 || data.error === "rate_limited") {
+      setStatus("Too many attempts; wait a minute.");
+    } else if (data.ok) {
+      setStatus("Solved! Rank #" + data.rank + ".");
+      document.getElementById("flag").value = "";
+      loadScores();
+    } else {
+      setStatus("Incorrect flag.");
+    }
+  } catch (e) {
+    setStatus("Checker unavailable.");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+if (!configured) {
+  setStatus("Checker not configured yet.");
+  button.disabled = true;
+  boardNote.textContent = "Scoreboard not configured yet.";
+} else {
+  loadScores();
+}
+</script>
+</body>
+</html>

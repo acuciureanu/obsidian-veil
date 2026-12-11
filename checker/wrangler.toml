@@ -1,0 +1,11 @@
+name = "obsidian-veil-checker"
+main = "worker.js"
+compatibility_date = "2026-12-11"
+
+[vars]
+ALLOWED_ORIGIN = "https://acuciureanu.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "obsidian-veil"
+database_id = "REPLACE_WITH_D1_ID"

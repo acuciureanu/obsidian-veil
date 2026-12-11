@@ -4,6 +4,8 @@ A stripped x86-64 Rust reversing challenge.
 
 **Download:** [obsidian-veil.zip](https://github.com/acuciureanu/obsidian-veil/releases/latest) — zip password: `infected`
 
+**Submit / scoreboard:** https://acuciureanu.github.io/obsidian-veil/
+
 **Flag format:** `FLAG{...}`
 
 The vault accepts a seal. Only the real seal reconstructs the final flag.
