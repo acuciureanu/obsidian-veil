@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>obsidian-veil — reversing challenge</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <style>
   :root {
     color-scheme: light dark;
@@ -52,6 +53,7 @@
     <input id="handle" name="handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" required>
     <label for="flag">Flag</label>
     <input id="flag" name="flag" maxlength="200" spellcheck="false" required>
+    <div class="cf-turnstile" data-sitekey="0x4AAAAAAGqdEtZhPqaI0Izl" data-action="submit" data-theme="auto"></div>
     <button id="submit-button" type="submit">Submit flag</button>
     <div id="status" role="status"></div>
   </form>
@@ -76,26 +78,32 @@ const boardNote = document.getElementById("board-note");
 
 function setStatus(text) { statusEl.textContent = text; }
 
+function renderScores(rows) {
+  tbody.replaceChildren();
+  if (!Array.isArray(rows) || !rows.length) {
+    boardNote.textContent = "No solves yet.";
+    return;
+  }
+  boardNote.textContent = "First blood first.";
+  rows.forEach((row, i) => {
+    const tr = document.createElement("tr");
+    const rank = document.createElement("td");
+    rank.textContent = String(i + 1);
+    const handle = document.createElement("td");
+    handle.textContent = row.handle;
+    const at = document.createElement("td");
+    const d = new Date(row.solved_at);
+    at.textContent = isNaN(d) ? String(row.solved_at) : d.toLocaleString();
+    tr.append(rank, handle, at);
+    tbody.append(tr);
+  });
+}
+
 async function loadScores() {
   try {
     const res = await fetch(WORKER_URL + "/scores", { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
-    const rows = await res.json();
-    tbody.replaceChildren();
-    if (!rows.length) { boardNote.textContent = "No solves yet."; return; }
-    boardNote.textContent = "First blood first.";
-    rows.forEach((row, i) => {
-      const tr = document.createElement("tr");
-      const rank = document.createElement("td");
-      rank.textContent = String(i + 1);
-      const handle = document.createElement("td");
-      handle.textContent = row.handle;
-      const at = document.createElement("td");
-      const d = new Date(row.solved_at);
-      at.textContent = isNaN(d) ? String(row.solved_at) : d.toLocaleString();
-      tr.append(rank, handle, at);
-      tbody.append(tr);
-    });
+    renderScores(await res.json());
   } catch (e) {
     boardNote.textContent = "Scoreboard unavailable.";
   }
@@ -105,21 +113,30 @@ form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const handle = document.getElementById("handle").value.trim();
   const flag = document.getElementById("flag").value.trim();
+  const tokenEl = document.querySelector('[name="cf-turnstile-response"]');
+  const token = tokenEl ? tokenEl.value : "";
+  if (!token) {
+    setStatus("Complete the human check.");
+    return;
+  }
   setStatus("Checking...");
   button.disabled = true;
   try {
     const res = await fetch(WORKER_URL + "/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ handle, flag }),
+      body: JSON.stringify({ handle, flag, token }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 429 || data.error === "rate_limited") {
       setStatus("Too many attempts; wait a minute.");
+    } else if (res.status === 403 || data.error === "turnstile_failed") {
+      setStatus("Human check failed; reload and try again.");
     } else if (data.ok) {
       setStatus("Solved! Rank #" + data.rank + ".");
       document.getElementById("flag").value = "";
-      loadScores();
+      if (Array.isArray(data.solves)) renderScores(data.solves);
+      else loadScores();
     } else {
       setStatus("Incorrect flag.");
     }
@@ -127,6 +144,7 @@ form.addEventListener("submit", async (ev) => {
     setStatus("Checker unavailable.");
   } finally {
     button.disabled = false;
+    if (window.turnstile) window.turnstile.reset();
   }
 });
 

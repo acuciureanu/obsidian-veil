@@ -1,6 +1,6 @@
 # obsidian-veil checker
 
-Cloudflare Worker + D1 scoreboard. The flag is never stored in this directory.
+Cloudflare Worker + D1 scoreboard with Turnstile and a short edge cache.
 
 ## Deploy
 
@@ -18,7 +18,7 @@ Cloudflare Worker + D1 scoreboard. The flag is never stored in this directory.
    npx wrangler d1 execute obsidian-veil --remote --file=schema.sql
    ```
 
-4. Compute the flag digest and store only the digest as a Worker secret:
+4. Store the flag digest as a Worker secret:
 
    ```bash
    printf '%s' '<the real flag>' | sha256sum
@@ -31,17 +31,29 @@ Cloudflare Worker + D1 scoreboard. The flag is never stored in this directory.
    npx wrangler secret put IP_SALT
    ```
 
-6. Deploy:
+6. Create a Turnstile widget for `acuciureanu.github.io`, put its **site key**
+   in the `cf-turnstile` element in `../index.html`, and store its **secret**:
+
+   ```bash
+   npx wrangler secret put TURNSTILE_SECRET
+   ```
+
+7. Deploy:
 
    ```bash
    npx wrangler deploy
    ```
 
-7. Copy the Worker URL into `WORKER_URL` in `../index.html`, then commit and
-   push the public repo.
+8. Put the Worker URL into `WORKER_URL` in `../index.html`.
 
 `wrangler.toml` sets `ALLOWED_ORIGIN` to the GitHub Pages origin. Change it if
 the challenge page moves to a custom domain.
 
-The Worker limits submissions to 5/minute/IP. It stores only the handle, solve
-time, and a salted IP hash for rate limiting; it never stores submitted flags.
+## Behavior
+
+- `POST /submit` verifies the Turnstile token first (`action=submit`), then
+  applies a 5/minute/IP limit, then checks the flag digest.
+- `GET /scores` is cached at the edge for 10 seconds. A successful submit
+  returns the fresh `solves` list directly, so the page updates immediately.
+- The Worker stores only handle, solve time, and a salted IP hash. It never
+  stores submitted flags.

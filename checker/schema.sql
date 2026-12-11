@@ -10,3 +10,5 @@ CREATE TABLE IF NOT EXISTS attempts (
 
 CREATE INDEX IF NOT EXISTS idx_attempts_ip_ts
   ON attempts (ip_hash, ts);
+
+CREATE INDEX IF NOT EXISTS idx_attempts_ts ON attempts (ts);
