@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A stripped x86-64 Rust reversing challenge. Recover the vault seal and derive the flag.">
+<title>obsidian-veil: reversing challenge</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfbf8;
+    --fg: #16181c;
+    --muted: #5c626b;
+    --line: #dcdfd9;
+    --accent: #4338ca;
+    --accent-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0c0f;
+      --fg: #e8e9ee;
+      --muted: #9aa1ad;
+      --line: #282c34;
+      --accent: #a99cff;
+      --accent-ink: #14101f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0 auto;
+    max-width: 720px;
+    padding: 3rem 1.25rem 4rem;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 { margin: 0 0 .75rem; font-size: 1.9rem; line-height: 1.15; letter-spacing: -.025em; }
+  h2 { margin: 0 0 .75rem; font-size: 1.02rem; line-height: 1.3; }
+  p { margin: 0 0 1rem; }
+  p:last-child { margin-bottom: 0; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .9em;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .lede { max-width: 65ch; }
+  .download { margin: 1.5rem 0 0; }
+  section { margin-top: 2.25rem; }
+
+  .form { max-width: 480px; margin-top: 1.25rem; }
+  .field + .field { margin-top: 1rem; }
+  label { display: block; margin-bottom: .35rem; font-size: .9rem; font-weight: 600; }
+  input {
+    display: block; width: 100%; padding: .6rem .7rem;
+    border: 1px solid var(--line); border-radius: 6px;
+    background: transparent; color: var(--fg);
+    font: inherit; font-size: .95rem;
+  }
+  input:focus-visible { outline-offset: 1px; border-color: var(--accent); }
+  #flag { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .hint { margin: .3rem 0 0; font-size: .8rem; color: var(--muted); }
+  #turnstile-widget { min-height: 65px; margin-top: 1.25rem; }
+  #submit-button {
+    display: block; width: 100%; margin-top: 1rem; padding: .65rem 1rem;
+    border: 0; border-radius: 6px;
+    background: var(--accent); color: var(--accent-ink);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  #submit-button:disabled { opacity: .55; cursor: not-allowed; }
+  #status { margin-top: .85rem; font-size: .9rem; font-weight: 600; line-height: 1.4; }
+  #status:empty { display: none; }
+
+  .board-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 1rem; margin-bottom: .4rem;
+  }
+  .board-head h2 { margin: 0; }
+  #refresh-scores {
+    padding: 0; border: 0; background: none;
+    color: var(--accent); font: inherit; font-size: .85rem;
+    text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+  }
+  .board-note { margin: 0 0 .75rem; font-size: .85rem; color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  #scores { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  #scores th {
+    padding: .45rem .4rem; text-align: left;
+    font-size: .8rem; font-weight: 600; color: var(--muted);
+    border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  #scores td {
+    padding: .55rem .4rem; border-bottom: 1px solid var(--line); vertical-align: baseline;
+  }
+  #scores tbody tr:last-child td { border-bottom: 0; }
+  #scores th:first-child, #scores td:first-child {
+    width: 2.5rem; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  #scores td:nth-child(2) { font-weight: 600; overflow-wrap: anywhere; }
+  #scores td:nth-child(3) { color: var(--muted); font-size: .85rem; }
+
+  @media (max-width: 480px) {
+    body { padding: 2rem 1rem 3rem; }
+    h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+<main id="main">
+  <h1>obsidian-veil</h1>
+  <p class="lede">A stripped x86-64 Rust binary with a custom bytecode VM. The vault takes a seal, and the right one reconstructs the flag. Wrong seals still print bytes, so there is no pass/fail message to guide you; you have to recover the seal from the binary.</p>
+
+  <p class="download"><a href="https://github.com/acuciureanu/obsidian-veil/releases/latest">Download obsidian-veil.zip (password: infected)</a></p>
+
+  <section aria-labelledby="submit-title">
+    <h2 id="submit-title">Submit a flag</h2>
+    <form id="submit-form" autocomplete="off" class="form">
+      <div class="field">
+        <label for="handle">Handle</label>
+        <input id="handle" name="handle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="handle-hint" required>
+        <p class="hint" id="handle-hint">3–24 characters: letters, digits, underscores or hyphens.</p>
+      </div>
+      <div class="field">
+        <label for="flag">Flag</label>
+        <input id="flag" name="flag" maxlength="200" spellcheck="false" placeholder="FLAG{...}" required>
+      </div>
+      <div id="turnstile-widget"></div>
+      <button id="submit-button" type="submit">Submit flag</button>
+      <div id="status" role="status"></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="scores-title">
+    <div class="board-head">
+      <h2 id="scores-title">Scoreboard</h2>
+      <button id="refresh-scores" type="button">Refresh</button>
+    </div>
+    <p class="board-note" id="board-note" aria-live="polite">Loading…</p>
+    <div class="table-wrap">
+      <table id="scores">
+        <caption class="sr-only">Scoreboard: rank, handle, and solve time.</caption>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Handle</th>
+            <th scope="col">Solved at</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const WORKER_URL = "https://obsidian-veil-checker.alexandru-cuciureanu.workers.dev";
+const TURNSTILE_SITEKEY = "0x4AAAAAAGqdEtZhPqaI0Izl";
+const form = document.getElementById("submit-form");
+const statusEl = document.getElementById("status");
+const button = document.getElementById("submit-button");
+const tbody = document.querySelector("#scores tbody");
+const boardNote = document.getElementById("board-note");
+const refreshButton = document.getElementById("refresh-scores");
+let turnstileWidgetId = null;
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+function initTurnstile() {
+  if (!window.turnstile) {
+    setTimeout(initTurnstile, 200);
+    return;
+  }
+  if (turnstileWidgetId !== null) return;
+  turnstileWidgetId = window.turnstile.render("#turnstile-widget", {
+    sitekey: TURNSTILE_SITEKEY,
+    action: "submit",
+    theme: "auto",
+  });
+}
+
+function resetTurnstile() {
+  if (window.turnstile && turnstileWidgetId !== null) {
+    window.turnstile.reset(turnstileWidgetId);
+  }
+}
+
+function renderScores(rows) {
+  tbody.replaceChildren();
+  if (!Array.isArray(rows) || !rows.length) {
+    boardNote.textContent = "No solves yet.";
+    return;
+  }
+  boardNote.textContent = "Ranked by solve time.";
+  rows.forEach((row, i) => {
+    const tr = document.createElement("tr");
+    const rank = document.createElement("td");
+    rank.textContent = String(i + 1);
+    const handle = document.createElement("td");
+    handle.textContent = row.handle;
+    const at = document.createElement("td");
+    const d = new Date(row.solved_at);
+    at.textContent = isNaN(d)
+      ? String(row.solved_at)
+      : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    tr.append(rank, handle, at);
+    tbody.append(tr);
+  });
+}
+
+async function loadScores() {
+  boardNote.textContent = "Loading…";
+  try {
+    const res = await fetch(WORKER_URL + "/scores", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    renderScores(await res.json());
+  } catch (e) {
+    boardNote.textContent = "Scoreboard unavailable.";
+  }
+}
+
+form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const handle = document.getElementById("handle").value.trim();
+  const flag = document.getElementById("flag").value.trim();
+  const tokenEl = document.querySelector('[name="cf-turnstile-response"]');
+  const token = tokenEl ? tokenEl.value : "";
+  if (!token) {
+    setStatus("Complete the human check.");
+    return;
+  }
+  setStatus("Checking...");
+  button.disabled = true;
+  try {
+    const res = await fetch(WORKER_URL + "/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handle, flag, token }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 429 || data.error === "rate_limited") {
+      setStatus("Too many attempts; wait a minute.");
+    } else if (res.status === 403 || data.error === "turnstile_failed") {
+      setStatus("Human check failed; reload and try again.");
+    } else if (res.status === 409 || data.error === "handle_taken") {
+      setStatus("Handle already taken.");
+    } else if (data.ok) {
+      setStatus("Solved! Rank #" + data.rank + ".");
+      document.getElementById("flag").value = "";
+      if (Array.isArray(data.solves)) renderScores(data.solves);
+      else loadScores();
+    } else {
+      setStatus("Incorrect flag.");
+    }
+  } catch (e) {
+    setStatus("Checker unavailable.");
+  } finally {
+    button.disabled = false;
+    resetTurnstile();
+  }
+});
+
+refreshButton.addEventListener("click", loadScores);
+
+if (document.readyState === "complete") initTurnstile();
+else window.addEventListener("load", initTurnstile);
+
+loadScores();
+</script>
+</body>
+</html>
